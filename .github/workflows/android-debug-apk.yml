@@ -4,13 +4,15 @@ name: Build Android debug APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build Smart School Attendance
     runs-on: ubuntu-latest
 
     env:
@@ -18,7 +20,7 @@ jobs:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
     steps:
-      - name: Check out source
+      - name: Check out repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -29,43 +31,86 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
+            -type f -name sdkmanager | sort -V | tail -n 1)
+
           if [ -z "$SDKMANAGER" ]; then
-            echo "Android SDK manager not found"
+            echo "ERROR: Android SDK manager not found."
             exit 1
           fi
+
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Extract Android project ZIP
+      - name: Locate and extract project ZIP
         run: |
-          unzip -q SmartSchoolAttendance_Personal_1_0_Milestone5_FaceRecognition_Source.zip -d .
-          test -f SmartSchoolAttendance_Personal_1_0/app/build.gradle.kts
-          test -f SmartSchoolAttendance_Personal_1_0/settings.gradle.kts
+          echo "Searching for Smart School Attendance ZIP..."
+
+          ZIP_FILE=$(find . -type f \
+            -iname '*Milestone5*FaceRecognition*Source*.zip' \
+            -not -path './.git/*' -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Project ZIP not found."
+            echo "Available ZIP files:"
+            find . -type f -iname '*.zip'
+            exit 1
+          fi
+
+          echo "Found project: $ZIP_FILE"
+
+          unzip -q "$ZIP_FILE" -d .
+
+          PROJECT_DIR="SmartSchoolAttendance_Personal_1_0"
+
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/gradle/libs.versions.toml"
+
+          echo "Project structure verified."
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Download and verify face model
+      - name: Download and verify face recognition model
         working-directory: SmartSchoolAttendance_Personal_1_0
         run: |
           mkdir -p app/src/main/assets
+
           curl --fail --location --retry 3 \
             https://raw.githubusercontent.com/hugocornellier/face_detection_tflite/models-v2/assets/models/intel0095_float32.tflite \
             --output app/src/main/assets/intel0095_float32.tflite
-          echo "0dd1addf3b165e61b1f1a1a957eeeaf1b9ce0c33472d48faa52b92a4fc9a83a0  app/src/main/assets/intel0095_float32.tflite" | sha256sum --check
+
+          echo "0dd1addf3b165e61b1f1a1a957eeeaf1b9ce0c33472d48faa52b92a4fc9a83a0  app/src/main/assets/intel0095_float32.tflite" \
+            | sha256sum --check
 
       - name: Build debug APK
         working-directory: SmartSchoolAttendance_Personal_1_0
-        run: gradle assembleDebug
+        run: |
+          gradle assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Verify APK
+        run: |
+          APK="SmartSchoolAttendance_Personal_1_0/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK was not generated."
+            exit 1
+          fi
+
+          ls -lh "$APK"
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: smart-school-attendance-debug-apk
+          name: SmartSchoolAttendance-Personal-Debug-APK
           path: SmartSchoolAttendance_Personal_1_0/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
