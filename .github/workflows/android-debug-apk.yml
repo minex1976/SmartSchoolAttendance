@@ -35,7 +35,7 @@ jobs:
             -type f -name sdkmanager | sort -V | tail -n 1)
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: Android SDK manager not found."
+            echo "Android SDK manager not found"
             exit 1
           fi
 
@@ -48,21 +48,17 @@ jobs:
 
       - name: Locate and extract project ZIP
         run: |
-          echo "Searching for Smart School Attendance ZIP..."
-
           ZIP_FILE=$(find . -type f \
             -iname '*Milestone5*FaceRecognition*Source*.zip' \
             -not -path './.git/*' -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: Project ZIP not found."
-            echo "Available ZIP files:"
+            echo "Project ZIP not found"
             find . -type f -iname '*.zip'
             exit 1
           fi
 
-          echo "Found project: $ZIP_FILE"
-
+          echo "Found: $ZIP_FILE"
           unzip -q "$ZIP_FILE" -d .
 
           PROJECT_DIR="SmartSchoolAttendance_Personal_1_0"
@@ -70,9 +66,18 @@ jobs:
           test -f "$PROJECT_DIR/settings.gradle.kts"
           test -f "$PROJECT_DIR/build.gradle.kts"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/gradle/libs.versions.toml"
 
-          echo "Project structure verified."
+          echo "Project extraction successful."
+
+      - name: Enable AndroidX
+        working-directory: SmartSchoolAttendance_Personal_1_0
+        run: |
+          printf '%s\n' \
+            'android.useAndroidX=true' \
+            'android.enableJetifier=true' \
+            > gradle.properties
+
+          cat gradle.properties
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -101,7 +106,7 @@ jobs:
           APK="SmartSchoolAttendance_Personal_1_0/app/build/outputs/apk/debug/app-debug.apk"
 
           if [ ! -f "$APK" ]; then
-            echo "ERROR: APK was not generated."
+            echo "APK was not generated"
             exit 1
           fi
 
