@@ -49,7 +49,7 @@ jobs:
       - name: Locate and extract project ZIP
         run: |
           ZIP_FILE=$(find . -type f \
-            -iname '*Milestone5*FaceRecognition*Source*.zip' \
+            -iname '*Milestone5*.zip' \
             -not -path './.git/*' -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
