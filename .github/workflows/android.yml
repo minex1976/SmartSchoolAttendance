@@ -25,13 +25,22 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      # The GitHub runner already has Android SDK command-line tools 20.0.
+      # Pin the setup action to that version so it does not reject the
+      # preinstalled 20.0 sdkmanager and unnecessarily replace it with 16.0.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '14742923'
+          packages: ''
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
-      - name: Install Android SDK packages
+      - name: Install required Android SDK packages
+        shell: bash
         run: |
-          sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
-          yes | sdkmanager --licenses
+          set -euo pipefail
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
