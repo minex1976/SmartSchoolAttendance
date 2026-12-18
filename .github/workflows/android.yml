@@ -1,4 +1,4 @@
-name: Build Smart-School Attendance APK from ZIP
+name: Build Smart School Attendance APK from ZIP
 
 on:
   push:
